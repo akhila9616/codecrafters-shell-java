@@ -1,5 +1,7 @@
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -17,7 +19,12 @@ public class Main {
                 continue;
             }
 
-            String[] tokens = input.split(" ");
+            String[] tokens = parseCommand(input);
+
+            if (tokens.length == 0) {
+                continue;
+            }
+
             String command = tokens[0];
 
             // exit builtin
@@ -27,11 +34,13 @@ public class Main {
 
             // echo builtin
             else if (command.equals("echo")) {
-                if (tokens.length > 1) {
-                    System.out.println(input.substring(5));
-                } else {
-                    System.out.println();
+                for (int i = 1; i < tokens.length; i++) {
+                    if (i > 1) {
+                        System.out.print(" ");
+                    }
+                    System.out.print(tokens[i]);
                 }
+                System.out.println();
             }
 
             // pwd builtin
@@ -133,5 +142,32 @@ public class Main {
 
         return null;
     }
-}
 
+    private static String[] parseCommand(String input) {
+        List<String> tokens = new ArrayList<>();
+
+        StringBuilder current = new StringBuilder();
+        boolean inSingleQuotes = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char ch = input.charAt(i);
+
+            if (ch == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+            } else if (Character.isWhitespace(ch) && !inSingleQuotes) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+            } else {
+                current.append(ch);
+            }
+        }
+
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+        }
+
+        return tokens.toArray(new String[0]);
+    }
+}
