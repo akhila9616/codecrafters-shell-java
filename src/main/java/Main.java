@@ -2,12 +2,17 @@ import java.io.File;
 import java.util.Scanner;
 
 public class Main {
+
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 
         while (true) {
             System.out.print("$ ");
             String input = scanner.nextLine();
+
+            if (input.isEmpty()) {
+                continue;
+            }
 
             String[] tokens = input.split(" ");
             String command = tokens[0];
@@ -31,11 +36,12 @@ public class Main {
                 if (tokens.length > 1) {
                     String arg = tokens[1];
 
-                    if (arg.equals("echo") ||
-                        arg.equals("exit") ||
-                        arg.equals("type")) {
+                    if (arg.equals("echo")
+                            || arg.equals("exit")
+                            || arg.equals("type")) {
 
                         System.out.println(arg + " is a shell builtin");
+
                     } else {
                         String path = findExecutable(arg);
 
@@ -48,7 +54,7 @@ public class Main {
                 }
             }
 
-            // external command
+            // external commands
             else {
                 String executable = findExecutable(command);
 
@@ -58,14 +64,7 @@ public class Main {
                 }
 
                 try {
-                    String[] cmd = new String[tokens.length];
-                    cmd[0] = executable;
-
-                    for (int i = 1; i < tokens.length; i++) {
-                        cmd[i] = tokens[i];
-                    }
-
-                    Process process = new ProcessBuilder(cmd)
+                    Process process = new ProcessBuilder(tokens)
                             .inheritIO()
                             .start();
 
