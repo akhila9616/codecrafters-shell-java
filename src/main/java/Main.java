@@ -31,6 +31,11 @@ public class Main {
                 }
             }
 
+            // pwd builtin
+            else if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
+            }
+
             // type builtin
             else if (command.equals("type")) {
                 if (tokens.length > 1) {
@@ -38,7 +43,8 @@ public class Main {
 
                     if (arg.equals("echo")
                             || arg.equals("exit")
-                            || arg.equals("type")) {
+                            || arg.equals("type")
+                            || arg.equals("pwd")) {
 
                         System.out.println(arg + " is a shell builtin");
 
