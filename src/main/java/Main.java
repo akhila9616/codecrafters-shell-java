@@ -6,23 +6,36 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
+
             String input = scanner.nextLine();
 
             if (input.equals("exit 0")) {
-                break;
-            } 
-            else if (input.startsWith("echo ")) {
-                System.out.println(input.substring(5));
-            } 
-            else if (input.startsWith("type ")) {
-                String cmd = input.substring(5);
+                System.exit(0);
+            }
 
-                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")) {
-                    System.out.println(cmd + " is a shell builtin");
+            String[] parts = input.split(" ", 2);
+            String command = parts[0];
+
+            if (command.equals("echo")) {
+                if (parts.length > 1) {
+                    System.out.println(parts[1]);
                 } else {
-                    System.out.println(cmd + ": not found");
+                    System.out.println();
                 }
-            } 
+            }
+            else if (command.equals("type")) {
+                if (parts.length > 1) {
+                    String arg = parts[1];
+
+                    if (arg.equals("echo") ||
+                        arg.equals("exit") ||
+                        arg.equals("type")) {
+                        System.out.println(arg + " is a shell builtin");
+                    } else {
+                        System.out.println(arg + ": not found");
+                    }
+                }
+            }
             else {
                 System.out.println(input + ": command not found");
             }
