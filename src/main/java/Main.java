@@ -10,7 +10,16 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             String output = scanner.nextLine();
+            if (input.equals("exit")) {
+                break; // terminate shell
+            }
+
             System.out.println(output+ ": command not found");
         }
+        
+    
+        
+           
+        
     }
 }
