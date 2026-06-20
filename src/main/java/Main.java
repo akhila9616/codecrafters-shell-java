@@ -1,3 +1,4 @@
+import java.io.File;
 import java.util.Scanner;
 
 public class Main {
@@ -12,7 +13,7 @@ public class Main {
             String command = parts[0];
 
             // exit builtin
-            if (command.equals("exit")) {
+            if (input.equals("exit 0")) {
                 System.exit(0);
             }
 
@@ -30,17 +31,37 @@ public class Main {
                 if (parts.length > 1) {
                     String arg = parts[1];
 
-                    if (arg.equals("echo")
-                            || arg.equals("exit")
-                            || arg.equals("type")) {
+                    // Builtins
+                    if (arg.equals("echo") ||
+                        arg.equals("exit") ||
+                        arg.equals("type")) {
+
                         System.out.println(arg + " is a shell builtin");
-                    } else {
-                        System.out.println(arg + ": not found");
+                    }
+                    else {
+                        String path = System.getenv("PATH");
+                        String[] dirs = path.split(File.pathSeparator);
+
+                        boolean found = false;
+
+                        for (String dir : dirs) {
+                            File file = new File(dir, arg);
+
+                            if (file.isFile() && file.canExecute()) {
+                                System.out.println(arg + " is " + file.getAbsolutePath());
+                                found = true;
+                                break;
+                            }
+                        }
+
+                        if (!found) {
+                            System.out.println(arg + ": not found");
+                        }
                     }
                 }
             }
 
-            // unknown command
+            // Unknown command
             else {
                 System.out.println(input + ": command not found");
             }
