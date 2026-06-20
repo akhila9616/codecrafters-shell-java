@@ -11,7 +11,7 @@ public class Main {
             System.out.print("$ ");
             String output = scanner.nextLine();
             if (input.equals("exit")) {
-                break; // terminate shell
+                break;
             }
 
             System.out.println(output+ ": command not found");
