@@ -43,13 +43,14 @@ public class Main {
             else if (command.equals("cd")) {
                 if (tokens.length > 1) {
                     String path = tokens[1];
-
                     File dir;
 
-                    if (path.startsWith("/")) {
-                        dir = new File(path); // absolute path
+                    if (path.equals("~")) {
+                        dir = new File(System.getenv("HOME"));
+                    } else if (path.startsWith("/")) {
+                        dir = new File(path);
                     } else {
-                        dir = new File(currentDirectory, path); // relative path
+                        dir = new File(currentDirectory, path);
                     }
 
                     if (dir.exists() && dir.isDirectory()) {
@@ -133,3 +134,4 @@ public class Main {
         return null;
     }
 }
+
