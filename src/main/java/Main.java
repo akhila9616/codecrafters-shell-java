@@ -25,20 +25,48 @@ public class Main {
             String stdoutFile = null;
             String stderrFile = null;
 
+            boolean appendStdout = false;
+            boolean appendStderr = false;
+
             List<String> commandTokens = new ArrayList<>();
 
             for (int i = 0; i < parsedTokens.length; i++) {
+
                 if (parsedTokens[i].equals(">") || parsedTokens[i].equals("1>")) {
                     if (i + 1 < parsedTokens.length) {
                         stdoutFile = parsedTokens[i + 1];
+                        appendStdout = false;
                     }
                     i++;
-                } else if (parsedTokens[i].equals("2>")) {
+                }
+
+                else if (parsedTokens[i].equals(">>")
+                        || parsedTokens[i].equals("1>>")) {
+
+                    if (i + 1 < parsedTokens.length) {
+                        stdoutFile = parsedTokens[i + 1];
+                        appendStdout = true;
+                    }
+                    i++;
+                }
+
+                else if (parsedTokens[i].equals("2>")) {
                     if (i + 1 < parsedTokens.length) {
                         stderrFile = parsedTokens[i + 1];
+                        appendStderr = false;
                     }
                     i++;
-                } else {
+                }
+
+                else if (parsedTokens[i].equals("2>>")) {
+                    if (i + 1 < parsedTokens.length) {
+                        stderrFile = parsedTokens[i + 1];
+                        appendStderr = true;
+                    }
+                    i++;
+                }
+
+                else {
                     commandTokens.add(parsedTokens[i]);
                 }
             }
@@ -50,15 +78,16 @@ public class Main {
             String[] tokens = commandTokens.toArray(new String[0]);
             String command = tokens[0];
 
-            // Create/truncate redirected files even if nothing is written
             try {
-                if (stdoutFile != null) {
+
+                if (stdoutFile != null && !appendStdout) {
                     new FileWriter(stdoutFile, false).close();
                 }
 
-                if (stderrFile != null) {
+                if (stderrFile != null && !appendStderr) {
                     new FileWriter(stderrFile, false).close();
                 }
+
             } catch (IOException ignored) {
             }
 
@@ -76,11 +105,11 @@ public class Main {
                         output.append(tokens[i]);
                     }
 
-                    writeStdout(output.toString(), stdoutFile);
+                    writeStdout(output.toString(), stdoutFile, appendStdout);
                 }
 
                 else if (command.equals("pwd")) {
-                    writeStdout(currentDirectory, stdoutFile);
+                    writeStdout(currentDirectory, stdoutFile, appendStdout);
                 }
 
                 else if (command.equals("cd")) {
@@ -101,7 +130,8 @@ public class Main {
                         } else {
                             writeStderr(
                                     "cd: " + path + ": No such file or directory",
-                                    stderrFile
+                                    stderrFile,
+                                    appendStderr
                             );
                         }
                     }
@@ -129,7 +159,7 @@ public class Main {
                             }
                         }
 
-                        writeStdout(result, stdoutFile);
+                        writeStdout(result, stdoutFile, appendStdout);
                     }
                 }
 
@@ -139,7 +169,8 @@ public class Main {
                     if (executable == null) {
                         writeStderr(
                                 command + ": command not found",
-                                stderrFile
+                                stderrFile,
+                                appendStderr
                         );
                         continue;
                     }
@@ -148,13 +179,23 @@ public class Main {
                     pb.directory(new File(currentDirectory));
 
                     if (stdoutFile != null) {
-                        pb.redirectOutput(new File(stdoutFile));
+                        if (appendStdout) {
+                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(
+                                    new File(stdoutFile)));
+                        } else {
+                            pb.redirectOutput(new File(stdoutFile));
+                        }
                     } else {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
 
                     if (stderrFile != null) {
-                        pb.redirectError(new File(stderrFile));
+                        if (appendStderr) {
+                            pb.redirectError(ProcessBuilder.Redirect.appendTo(
+                                    new File(stderrFile)));
+                        } else {
+                            pb.redirectError(new File(stderrFile));
+                        }
                     } else {
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
@@ -167,7 +208,8 @@ public class Main {
                 try {
                     writeStderr(
                             command + ": command not found",
-                            stderrFile
+                            stderrFile,
+                            appendStderr
                     );
                 } catch (IOException ignored) {
                 }
@@ -175,26 +217,30 @@ public class Main {
         }
     }
 
-    private static void writeStdout(String text, String file)
+    private static void writeStdout(String text,
+                                    String file,
+                                    boolean append)
             throws IOException {
 
         if (file == null) {
             System.out.println(text);
         } else {
-            FileWriter writer = new FileWriter(file, false);
+            FileWriter writer = new FileWriter(file, append);
             writer.write(text);
             writer.write(System.lineSeparator());
             writer.close();
         }
     }
 
-    private static void writeStderr(String text, String file)
+    private static void writeStderr(String text,
+                                    String file,
+                                    boolean append)
             throws IOException {
 
         if (file == null) {
             System.err.println(text);
         } else {
-            FileWriter writer = new FileWriter(file, false);
+            FileWriter writer = new FileWriter(file, append);
             writer.write(text);
             writer.write(System.lineSeparator());
             writer.close();
