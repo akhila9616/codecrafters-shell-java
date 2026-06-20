@@ -20,35 +20,38 @@ public class Main {
                 continue;
             }
 
-            String[] tokens = parseCommand(input);
+            String[] parsedTokens = parseCommand(input);
 
-            if (tokens.length == 0) {
-                continue;
-            }
+            String stdoutFile = null;
+            String stderrFile = null;
 
-            // Handle stdout redirection
-            String outputFile = null;
             List<String> commandTokens = new ArrayList<>();
 
-            for (int i = 0; i < tokens.length; i++) {
-                if (tokens[i].equals(">") || tokens[i].equals("1>")) {
-                    if (i + 1 < tokens.length) {
-                        outputFile = tokens[i + 1];
+            for (int i = 0; i < parsedTokens.length; i++) {
+                if (parsedTokens[i].equals(">") || parsedTokens[i].equals("1>")) {
+                    if (i + 1 < parsedTokens.length) {
+                        stdoutFile = parsedTokens[i + 1];
                     }
-                    break;
+                    i++;
+                } else if (parsedTokens[i].equals("2>")) {
+                    if (i + 1 < parsedTokens.length) {
+                        stderrFile = parsedTokens[i + 1];
+                    }
+                    i++;
+                } else {
+                    commandTokens.add(parsedTokens[i]);
                 }
-                commandTokens.add(tokens[i]);
             }
 
-            tokens = commandTokens.toArray(new String[0]);
-
-            if (tokens.length == 0) {
+            if (commandTokens.isEmpty()) {
                 continue;
             }
 
+            String[] tokens = commandTokens.toArray(new String[0]);
             String command = tokens[0];
 
             try {
+
                 if (command.equals("exit")) {
                     System.exit(0);
                 }
@@ -61,11 +64,11 @@ public class Main {
                         output.append(tokens[i]);
                     }
 
-                    writeOutput(output.toString(), outputFile);
+                    writeStdout(output.toString(), stdoutFile);
                 }
 
                 else if (command.equals("pwd")) {
-                    writeOutput(currentDirectory, outputFile);
+                    writeStdout(currentDirectory, stdoutFile);
                 }
 
                 else if (command.equals("cd")) {
@@ -84,7 +87,10 @@ public class Main {
                         if (dir.exists() && dir.isDirectory()) {
                             currentDirectory = dir.getCanonicalPath();
                         } else {
-                            System.out.println("cd: " + path + ": No such file or directory");
+                            writeStderr(
+                                    "cd: " + path + ": No such file or directory",
+                                    stderrFile
+                            );
                         }
                     }
                 }
@@ -92,6 +98,7 @@ public class Main {
                 else if (command.equals("type")) {
                     if (tokens.length > 1) {
                         String arg = tokens[1];
+
                         String result;
 
                         if (arg.equals("echo")
@@ -111,7 +118,7 @@ public class Main {
                             }
                         }
 
-                        writeOutput(result, outputFile);
+                        writeStdout(result, stdoutFile);
                     }
                 }
 
@@ -119,18 +126,26 @@ public class Main {
                     String executable = findExecutable(command);
 
                     if (executable == null) {
-                        System.out.println(command + ": command not found");
+                        writeStderr(
+                                command + ": command not found",
+                                stderrFile
+                        );
                         continue;
                     }
 
                     ProcessBuilder pb = new ProcessBuilder(tokens);
                     pb.directory(new File(currentDirectory));
 
-                    if (outputFile != null) {
-                        pb.redirectOutput(new File(outputFile));
-                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    if (stdoutFile != null) {
+                        pb.redirectOutput(new File(stdoutFile));
                     } else {
-                        pb.inheritIO();
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    if (stderrFile != null) {
+                        pb.redirectError(new File(stderrFile));
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
 
                     Process process = pb.start();
@@ -138,16 +153,37 @@ public class Main {
                 }
 
             } catch (Exception e) {
-                System.out.println(command + ": command not found");
+                try {
+                    writeStderr(
+                            command + ": command not found",
+                            stderrFile
+                    );
+                } catch (IOException ignored) {
+                }
             }
         }
     }
 
-    private static void writeOutput(String text, String outputFile) throws IOException {
-        if (outputFile == null) {
+    private static void writeStdout(String text, String file)
+            throws IOException {
+
+        if (file == null) {
             System.out.println(text);
         } else {
-            FileWriter writer = new FileWriter(outputFile, false);
+            FileWriter writer = new FileWriter(file, false);
+            writer.write(text);
+            writer.write(System.lineSeparator());
+            writer.close();
+        }
+    }
+
+    private static void writeStderr(String text, String file)
+            throws IOException {
+
+        if (file == null) {
+            System.err.println(text);
+        } else {
+            FileWriter writer = new FileWriter(file, false);
             writer.write(text);
             writer.write(System.lineSeparator());
             writer.close();
