@@ -13,7 +13,7 @@ public class Main {
             String command = parts[0];
 
             // exit builtin
-            if (input.equals("exit 0")) {
+            if (command.equals("exit")) {
                 System.exit(0);
             }
 
@@ -31,14 +31,12 @@ public class Main {
                 if (parts.length > 1) {
                     String arg = parts[1];
 
-                    // Builtins
                     if (arg.equals("echo") ||
                         arg.equals("exit") ||
                         arg.equals("type")) {
 
                         System.out.println(arg + " is a shell builtin");
-                    }
-                    else {
+                    } else {
                         String path = System.getenv("PATH");
                         String[] dirs = path.split(File.pathSeparator);
 
@@ -61,7 +59,7 @@ public class Main {
                 }
             }
 
-            // Unknown command
+            // unknown command
             else {
                 System.out.println(input + ": command not found");
             }
