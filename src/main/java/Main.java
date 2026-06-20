@@ -50,6 +50,18 @@ public class Main {
             String[] tokens = commandTokens.toArray(new String[0]);
             String command = tokens[0];
 
+            // Create/truncate redirected files even if nothing is written
+            try {
+                if (stdoutFile != null) {
+                    new FileWriter(stdoutFile, false).close();
+                }
+
+                if (stderrFile != null) {
+                    new FileWriter(stderrFile, false).close();
+                }
+            } catch (IOException ignored) {
+            }
+
             try {
 
                 if (command.equals("exit")) {
@@ -98,7 +110,6 @@ public class Main {
                 else if (command.equals("type")) {
                     if (tokens.length > 1) {
                         String arg = tokens[1];
-
                         String result;
 
                         if (arg.equals("echo")
