@@ -21,6 +21,7 @@ public class Main {
 
             char c = (char) reader.read();
 
+            // TAB autocomplete
             if (c == '\t') {
 
                 String text = buffer.toString();
@@ -28,30 +29,44 @@ public class Main {
                 if (text.equals("ech")) {
                     buffer.setLength(0);
                     buffer.append("echo ");
-                    System.out.print("\recho ");
+                    System.out.print("\r$ echo ");
                 }
                 else if (text.equals("exi")) {
                     buffer.setLength(0);
                     buffer.append("exit ");
-                    System.out.print("\rexit ");
+                    System.out.print("\r$ exit ");
                 }
             }
 
+            // ENTER
             else if (c == '\n' || c == '\r') {
 
                 String command = buffer.toString();
 
                 System.out.println();
 
-                if (command.trim().equals("exit")) {
+                if (command.trim().equals("exit")
+                        || command.trim().equals("exit 0")) {
                     break;
                 }
 
-                System.out.print("$ ");
+                if (!command.isEmpty()) {
+                    System.out.println(command + ": command not found");
+                }
 
+                System.out.print("$ ");
                 buffer.setLength(0);
             }
 
+            // BACKSPACE
+            else if (c == 127 || c == 8) {
+                if (buffer.length() > 0) {
+                    buffer.deleteCharAt(buffer.length() - 1);
+                    System.out.print("\b \b");
+                }
+            }
+
+            // NORMAL CHARACTER
             else {
                 buffer.append(c);
                 System.out.print(c);
