@@ -3,6 +3,8 @@ import java.util.Scanner;
 
 public class Main {
 
+    private static String currentDirectory = System.getProperty("user.dir");
+
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 
@@ -33,7 +35,21 @@ public class Main {
 
             // pwd builtin
             else if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDirectory);
+            }
+
+            // cd builtin
+            else if (command.equals("cd")) {
+                if (tokens.length > 1) {
+                    String path = tokens[1];
+                    File dir = new File(path);
+
+                    if (dir.exists() && dir.isDirectory()) {
+                        currentDirectory = dir.getAbsolutePath();
+                    } else {
+                        System.out.println("cd: " + path + ": No such file or directory");
+                    }
+                }
             }
 
             // type builtin
@@ -44,7 +60,8 @@ public class Main {
                     if (arg.equals("echo")
                             || arg.equals("exit")
                             || arg.equals("type")
-                            || arg.equals("pwd")) {
+                            || arg.equals("pwd")
+                            || arg.equals("cd")) {
 
                         System.out.println(arg + " is a shell builtin");
 
@@ -71,6 +88,7 @@ public class Main {
 
                 try {
                     Process process = new ProcessBuilder(tokens)
+                            .directory(new File(currentDirectory))
                             .inheritIO()
                             .start();
 
