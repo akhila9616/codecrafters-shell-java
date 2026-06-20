@@ -1,48 +1,66 @@
-import org.jline.reader.Candidate;
-import org.jline.reader.Completer;
-import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.ParsedLine;
-import org.jline.reader.impl.DefaultParser;
-import org.jline.terminal.Terminal;
-import org.jline.terminal.TerminalBuilder;
-
-import java.util.List;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 
 public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        Terminal terminal = TerminalBuilder.builder()
-                .system(true)
-                .build();
+        Runtime.getRuntime()
+                .exec(new String[]{"/bin/sh", "-c",
+                        "stty -echo raw </dev/tty"})
+                .waitFor();
 
-        Completer completer = (reader, line, candidates) -> {
-            String word = line.word();
+        BufferedReader reader =
+                new BufferedReader(new InputStreamReader(System.in));
 
-            if ("echo".startsWith(word)) {
-                candidates.add(new Candidate("echo"));
-            }
+        StringBuilder buffer = new StringBuilder();
 
-            if ("exit".startsWith(word)) {
-                candidates.add(new Candidate("exit"));
-            }
-        };
-
-        LineReader reader = LineReaderBuilder.builder()
-                .terminal(terminal)
-                .parser(new DefaultParser())
-                .completer(completer)
-                .build();
+        System.out.print("$ ");
 
         while (true) {
-            String input = reader.readLine("$ ");
 
-            if (input.equals("exit")) {
-                System.exit(0);
+            char c = (char) reader.read();
+
+            if (c == '\t') {
+
+                String text = buffer.toString();
+
+                if (text.equals("ech")) {
+                    buffer.setLength(0);
+                    buffer.append("echo ");
+                    System.out.print("\recho ");
+                }
+                else if (text.equals("exi")) {
+                    buffer.setLength(0);
+                    buffer.append("exit ");
+                    System.out.print("\rexit ");
+                }
             }
 
-            System.out.println(input + ": command not found");
+            else if (c == '\n' || c == '\r') {
+
+                String command = buffer.toString();
+
+                System.out.println();
+
+                if (command.trim().equals("exit")) {
+                    break;
+                }
+
+                System.out.print("$ ");
+
+                buffer.setLength(0);
+            }
+
+            else {
+                buffer.append(c);
+                System.out.print(c);
+            }
         }
+
+        Runtime.getRuntime()
+                .exec(new String[]{"/bin/sh", "-c",
+                        "stty sane </dev/tty"})
+                .waitFor();
     }
 }
