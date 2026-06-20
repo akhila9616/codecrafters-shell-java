@@ -1,4 +1,5 @@
 import java.io.File;
+import java.io.IOException;
 import java.util.Scanner;
 
 public class Main {
@@ -42,10 +43,21 @@ public class Main {
             else if (command.equals("cd")) {
                 if (tokens.length > 1) {
                     String path = tokens[1];
-                    File dir = new File(path);
+
+                    File dir;
+
+                    if (path.startsWith("/")) {
+                        dir = new File(path); // absolute path
+                    } else {
+                        dir = new File(currentDirectory, path); // relative path
+                    }
 
                     if (dir.exists() && dir.isDirectory()) {
-                        currentDirectory = dir.getAbsolutePath();
+                        try {
+                            currentDirectory = dir.getCanonicalPath();
+                        } catch (IOException e) {
+                            System.out.println("cd: " + path + ": No such file or directory");
+                        }
                     } else {
                         System.out.println("cd: " + path + ": No such file or directory");
                     }
