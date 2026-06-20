@@ -10,11 +10,10 @@ public class Main {
 
             if (input.equals("exit 0")) {
                 break;
-            }
-
-            if (input.startsWith("echo ")) {
+            } 
+            else if (input.startsWith("echo ")) {
                 System.out.println(input.substring(5));
-            }
+            } 
             else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
 
@@ -23,7 +22,7 @@ public class Main {
                 } else {
                     System.out.println(cmd + ": not found");
                 }
-            }
+            } 
             else {
                 System.out.println(input + ": command not found");
             }
