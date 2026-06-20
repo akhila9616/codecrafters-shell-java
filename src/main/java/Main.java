@@ -27,28 +27,26 @@ public class Main {
 
             String command = tokens[0];
 
-            // exit builtin
+            // exit
             if (command.equals("exit")) {
                 System.exit(0);
             }
 
-            // echo builtin
+            // echo
             else if (command.equals("echo")) {
                 for (int i = 1; i < tokens.length; i++) {
-                    if (i > 1) {
-                        System.out.print(" ");
-                    }
+                    if (i > 1) System.out.print(" ");
                     System.out.print(tokens[i]);
                 }
                 System.out.println();
             }
 
-            // pwd builtin
+            // pwd
             else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
             }
 
-            // cd builtin
+            // cd
             else if (command.equals("cd")) {
                 if (tokens.length > 1) {
                     String path = tokens[1];
@@ -74,7 +72,7 @@ public class Main {
                 }
             }
 
-            // type builtin
+            // type
             else if (command.equals("type")) {
                 if (tokens.length > 1) {
                     String arg = tokens[1];
@@ -86,7 +84,6 @@ public class Main {
                             || arg.equals("cd")) {
 
                         System.out.println(arg + " is a shell builtin");
-
                     } else {
                         String path = findExecutable(arg);
 
@@ -147,19 +144,29 @@ public class Main {
         List<String> tokens = new ArrayList<>();
 
         StringBuilder current = new StringBuilder();
+
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
 
         for (int i = 0; i < input.length(); i++) {
             char ch = input.charAt(i);
 
-            if (ch == '\'') {
+            if (ch == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
-            } else if (Character.isWhitespace(ch) && !inSingleQuotes) {
+            }
+            else if (ch == '"' && !inSingleQuotes) {
+                inDoubleQuotes = !inDoubleQuotes;
+            }
+            else if (Character.isWhitespace(ch)
+                    && !inSingleQuotes
+                    && !inDoubleQuotes) {
+
                 if (current.length() > 0) {
                     tokens.add(current.toString());
                     current.setLength(0);
                 }
-            } else {
+            }
+            else {
                 current.append(ch);
             }
         }
