@@ -7,8 +7,6 @@ import java.util.List;
 
 public class Main {
 
-    // ─── Job bookkeeping ────────────────────────────────────────────────────────
-
     static class Job {
         int number;
         long pid;
@@ -26,21 +24,15 @@ public class Main {
     }
 
     static List<Job> jobsList = new ArrayList<>();
-
-    // ─── Terminal raw-mode state ─────────────────────────────────────────────────
-
     static String  savedStty = null;
     static boolean rawMode   = false;
-
-    // ─── Entry point ─────────────────────────────────────────────────────────────
 
     public static void main(String[] args) throws Exception {
 
         enableRawMode();
         Runtime.getRuntime().addShutdownHook(new Thread(Main::disableRawMode));
 
-        File currentDirectory =
-                new File(System.getProperty("user.dir")).getCanonicalFile();
+        File currentDirectory = new File(System.getProperty("user.dir")).getCanonicalFile();
 
         while (true) {
             reapJobs();
@@ -54,7 +46,6 @@ public class Main {
             String originalCommand = line.trim();
             if (originalCommand.isEmpty()) continue;
 
-            // ── Background (&) ───────────────────────────────────────────────
             boolean isBackground = false;
             String commandToParse = originalCommand;
             if (commandToParse.endsWith("&")) {
@@ -62,7 +53,6 @@ public class Main {
                 commandToParse = commandToParse.substring(0, commandToParse.length() - 1).trim();
             }
 
-            // ── Redirections ─────────────────────────────────────────────────
             String  stdoutFile   = null;
             boolean stdoutAppend = false;
             String  stderrFile   = null;
@@ -90,7 +80,6 @@ public class Main {
                 }
             }
 
-            // ── Pipeline ─────────────────────────────────────────────────────
             if (commandToParse.contains("|")) {
                 String[] pipeCmds = commandToParse.split("\\|");
                 boolean containsBuiltin = false;
@@ -110,12 +99,10 @@ public class Main {
                 continue;
             }
 
-            // ── Parse command + args ──────────────────────────────────────────
             String[] parts = tokenize(commandToParse);
             if (parts.length == 0) continue;
             String command = parts[0];
 
-            // ── Builtins ──────────────────────────────────────────────────────
             if (isBuiltin(command)) {
                 if (command.equals("exit")) break;
 
@@ -201,15 +188,22 @@ public class Main {
                 continue;
             }
 
-            // ── External command ──────────────────────────────────────────────
             File exeFile = resolveExecutable(command, currentDirectory);
             if (exeFile != null) {
-                List<String> cmdList = new ArrayList<>();
-                cmdList.add(exeFile.getAbsolutePath());
-                cmdList.addAll(Arrays.asList(parts).subList(1, parts.length));
+                // Keep original parts[] so argv[0] is the bare command name
+                List<String> cmdList = new ArrayList<>(Arrays.asList(parts));
 
                 ProcessBuilder pb = new ProcessBuilder(cmdList);
                 pb.directory(currentDirectory);
+
+                // Prepend exe's directory to child PATH so OS finds it by bare name
+                String exeDir = exeFile.getParent();
+                if (exeDir != null) {
+                    String childPath = pb.environment().getOrDefault("PATH", getExpandedPath());
+                    if (!childPath.contains(exeDir)) {
+                        pb.environment().put("PATH", exeDir + File.pathSeparator + childPath);
+                    }
+                }
 
                 if (stdoutFile != null) {
                     File f = resolveFile(stdoutFile, currentDirectory);
@@ -245,8 +239,6 @@ public class Main {
         }
     }
 
-    // ─── Raw-mode helpers ─────────────────────────────────────────────────────
-
     private static void enableRawMode() {
         try {
             Process p = new ProcessBuilder("/bin/sh", "-c", "stty -g </dev/tty")
@@ -255,9 +247,8 @@ public class Main {
             savedStty = new String(p.getInputStream().readAllBytes()).trim();
             p.waitFor();
 
-            // Use -icanon -echo (NOT raw) so output post-processing stays ON.
-            // This means subprocess \n is still translated to \r\n by the terminal,
-            // keeping the prompt correctly aligned at column 0.
+            // -icanon -echo keeps output post-processing ON (unlike "stty raw")
+            // so subprocess \n is still translated to \r\n → prompt stays at col 0
             new ProcessBuilder("/bin/sh", "-c", "stty -icanon -echo </dev/tty")
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start()
@@ -280,68 +271,54 @@ public class Main {
         } catch (Exception ignored) {}
     }
 
-    // ─── Line reader with TAB completion ─────────────────────────────────────
-
     private static String readLineWithCompletion(File currentDirectory) throws Exception {
         StringBuilder sb = new StringBuilder();
 
         while (true) {
             int b = System.in.read();
 
-            if (b == -1 || b == 4) {           // EOF or Ctrl-D
-                if (sb.length() == 0) {
-                    System.out.print("\r\n");
-                    System.out.flush();
-                    return null;
-                }
-                System.out.print("\r\n");
-                System.out.flush();
-                return sb.toString();
+            if (b == -1 || b == 4) {
+                System.out.print("\r\n"); System.out.flush();
+                return sb.length() == 0 ? null : sb.toString();
 
             } else if (b == '\r' || b == '\n') {
-                System.out.print("\r\n");
-                System.out.flush();
+                System.out.print("\r\n"); System.out.flush();
                 return sb.toString();
 
-            } else if (b == '\t') {             // TAB → autocomplete
+            } else if (b == '\t') {
                 String completed = tabComplete(sb.toString(), currentDirectory);
                 if (!completed.equals(sb.toString())) {
-                    int currentLen = sb.length();
-                    for (int i = 0; i < currentLen; i++) System.out.print("\b");
+                    int len = sb.length();
+                    for (int i = 0; i < len; i++) System.out.print("\b");
                     System.out.print(completed);
-                    int diff = currentLen - completed.length();
+                    int diff = len - completed.length();
                     for (int i = 0; i < diff; i++) System.out.print(" ");
                     for (int i = 0; i < diff; i++) System.out.print("\b");
                     System.out.flush();
                     sb = new StringBuilder(completed);
                 }
 
-            } else if (b == 127 || b == 8) {   // DEL or Backspace
+            } else if (b == 127 || b == 8) {
                 if (sb.length() > 0) {
                     sb.deleteCharAt(sb.length() - 1);
-                    System.out.print("\b \b");
-                    System.out.flush();
+                    System.out.print("\b \b"); System.out.flush();
                 }
 
-            } else if (b == 3) {                // Ctrl-C
-                System.out.print("^C\r\n");
-                System.out.flush();
+            } else if (b == 3) {
+                System.out.print("^C\r\n"); System.out.flush();
                 return "";
 
-            } else if (b == 27) {               // ESC sequence (arrow keys etc.)
+            } else if (b == 27) {
                 int b2 = System.in.read();
                 if (b2 == '[') System.in.read();
 
-            } else if (b >= 32 && b < 127) {    // printable ASCII
+            } else if (b >= 32 && b < 127) {
                 char c = (char) b;
                 sb.append(c);
-                System.out.print(c);
-                System.out.flush();
+                System.out.print(c); System.out.flush();
             }
         }
     }
-
-    // ─── TAB-completion logic ─────────────────────────────────────────────────
 
     private static String tabComplete(String currentLine, File currentDirectory) {
         int lastSpace = -1;
@@ -360,20 +337,17 @@ public class Main {
         List<String> matches = new ArrayList<>();
 
         if (isCommandPosition) {
-            for (String b : new String[]{"echo", "type", "pwd", "cd", "jobs", "exit"}) {
+            for (String b : new String[]{"echo", "type", "pwd", "cd", "jobs", "exit"})
                 if (b.startsWith(partial)) matches.add(b);
-            }
             for (String dir : getExpandedPath().split(File.pathSeparator)) {
                 File d = new File(dir);
                 if (!d.isDirectory()) continue;
                 File[] files = d.listFiles();
                 if (files == null) continue;
-                for (File f : files) {
+                for (File f : files)
                     if (f.getName().startsWith(partial) && f.canExecute()
-                            && !matches.contains(f.getName())) {
+                            && !matches.contains(f.getName()))
                         matches.add(f.getName());
-                    }
-                }
             }
         } else {
             int lastSlash = partial.lastIndexOf('/');
@@ -386,13 +360,10 @@ public class Main {
             else                              searchDir = new File(currentDirectory, dirPart);
 
             File[] files = searchDir.listFiles();
-            if (files != null) {
-                for (File f : files) {
-                    if (f.getName().startsWith(filePart)) {
+            if (files != null)
+                for (File f : files)
+                    if (f.getName().startsWith(filePart))
                         matches.add(dirPart + f.getName() + (f.isDirectory() ? "/" : ""));
-                    }
-                }
-            }
         }
 
         if (matches.isEmpty()) {
@@ -402,9 +373,7 @@ public class Main {
         } else {
             Collections.sort(matches);
             String common = longestCommonPrefix(matches);
-            if (common.length() > partial.length()) {
-                return prefix + common;
-            }
+            if (common.length() > partial.length()) return prefix + common;
             System.out.print("\u0007");
             System.out.print("\r\n" + String.join("  ", matches) + "\r\n");
             System.out.print("$ " + currentLine);
@@ -417,14 +386,11 @@ public class Main {
         if (list.isEmpty()) return "";
         String prefix = list.get(0);
         for (String s : list) {
-            while (!s.startsWith(prefix))
-                prefix = prefix.substring(0, prefix.length() - 1);
+            while (!s.startsWith(prefix)) prefix = prefix.substring(0, prefix.length() - 1);
             if (prefix.isEmpty()) return "";
         }
         return prefix;
     }
-
-    // ─── Pipeline via /bin/sh (avoids deadlock on macOS) ─────────────────────
 
     private static void runPipelineViaShell(String pipelineCommand, File currentDirectory) {
         try {
@@ -439,8 +405,6 @@ public class Main {
         }
     }
 
-    // ─── Builtins ─────────────────────────────────────────────────────────────
-
     private static boolean isBuiltin(String cmd) {
         return cmd.equals("echo") || cmd.equals("type") || cmd.equals("pwd")
                 || cmd.equals("cd") || cmd.equals("jobs") || cmd.equals("exit");
@@ -453,7 +417,7 @@ public class Main {
             for (int i = 1; i < parts.length; i++) { if (i > 1) sb.append(' '); sb.append(parts[i]); }
             return sb.append(System.lineSeparator()).toString();
         }
-        if (cmd.equals("pwd"))  return currentDirectory.getAbsolutePath() + System.lineSeparator();
+        if (cmd.equals("pwd")) return currentDirectory.getAbsolutePath() + System.lineSeparator();
         if (cmd.equals("type")) {
             if (parts.length < 2) return "type: missing operand" + System.lineSeparator();
             String arg = parts[1];
@@ -465,27 +429,25 @@ public class Main {
         return "";
     }
 
-    // ─── Tokenizer ────────────────────────────────────────────────────────────
-
     private static String[] tokenize(String input) {
         List<String> tokens = new ArrayList<>();
         StringBuilder current = new StringBuilder();
-        boolean inSingleQuote = false, inDoubleQuote = false, escaped = false;
+        boolean inSQ = false, inDQ = false, escaped = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
             if (escaped) { current.append(c); escaped = false; continue; }
-            if (c == '\\' && !inSingleQuote && !inDoubleQuote) { escaped = true; continue; }
-            if (c == '\\' && inDoubleQuote) {
+            if (c == '\\' && !inSQ && !inDQ) { escaped = true; continue; }
+            if (c == '\\' && inDQ) {
                 if (i + 1 < input.length()) {
                     char next = input.charAt(i + 1);
                     if (next == '"' || next == '\\') { current.append(next); i++; continue; }
                 }
                 current.append(c); continue;
             }
-            if (c == '\'' && !inDoubleQuote) { inSingleQuote = !inSingleQuote; continue; }
-            if (c == '"'  && !inSingleQuote) { inDoubleQuote = !inDoubleQuote; continue; }
-            if (!inSingleQuote && !inDoubleQuote && Character.isWhitespace(c)) {
+            if (c == '\'' && !inDQ) { inSQ = !inSQ; continue; }
+            if (c == '"'  && !inSQ) { inDQ = !inDQ; continue; }
+            if (!inSQ && !inDQ && Character.isWhitespace(c)) {
                 if (current.length() > 0) { tokens.add(current.toString()); current.setLength(0); }
             } else {
                 current.append(c);
@@ -494,8 +456,6 @@ public class Main {
         if (current.length() > 0) tokens.add(current.toString());
         return tokens.toArray(new String[0]);
     }
-
-    // ─── Path / executable resolution ────────────────────────────────────────
 
     private static File resolveExecutable(String commandName, File currentDirectory) {
         File direct = new File(commandName);
@@ -531,8 +491,6 @@ public class Main {
             file.getParentFile().mkdirs();
         return file;
     }
-
-    // ─── Job control ─────────────────────────────────────────────────────────
 
     private static int getNextJobNumber() {
         int num = 1;
