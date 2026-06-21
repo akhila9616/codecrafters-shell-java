@@ -536,4 +536,3 @@ public class Main {
         System.out.flush();
         jobsList.removeAll(toRemove);
     }
-}
