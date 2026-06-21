@@ -356,33 +356,21 @@ public class Main {
         }
 
         if (matches.isEmpty()) {
-            System.out.print("\u0007");
-            System.out.flush();
             return currentLine;
-        }
-        else if (matches.size() == 1) {
+        } else if (matches.size() == 1) {
             String match = matches.get(0);
-        
+            // Directories → trailing '/', no space (user can TAB into next level)
+            // Files       → trailing space as word separator
             String suffix = match.endsWith("/") ? "" : " ";
-        
             return prefix + match + suffix;
-        }
-        else {
+        } else {
             Collections.sort(matches);
-        
             String common = longestCommonPrefix(matches);
-        
-            if (common.length() > partial.length()) {
-                return prefix + common;
-            }
-        
+            if (common.length() > partial.length()) return prefix + common;
             System.out.print("\u0007");
-            System.out.flush();
-        
             System.out.print("\r\n" + String.join("  ", matches) + "\r\n");
             System.out.print("$ " + currentLine);
             System.out.flush();
-        
             return currentLine;
         }
     }
