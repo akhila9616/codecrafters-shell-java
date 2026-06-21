@@ -1,7 +1,9 @@
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStreamReader;
 
 public class Main {
+
     public static void main(String[] args) throws Exception {
 
         Runtime.getRuntime()
@@ -19,25 +21,82 @@ public class Main {
         while (true) {
 
             int ch = reader.read();
-            if (ch == -1) break;
+            if (ch == -1) {
+                break;
+            }
 
             char c = (char) ch;
 
             if (c == '\t') {
 
-                String text = buffer.toString();
+                String line = buffer.toString();
 
-                if ("echo".startsWith(text)) {
-                    buffer.setLength(0);
-                    buffer.append("echo ");
-                    System.out.print("\r$ echo ");
-                    System.out.flush();
+                int lastSpace = line.lastIndexOf(' ');
+                String prefix;
+
+                if (lastSpace == -1) {
+                    prefix = line;
+                } else {
+                    prefix = line.substring(lastSpace + 1);
                 }
-                else if ("exit".startsWith(text)) {
-                    buffer.setLength(0);
-                    buffer.append("exit ");
-                    System.out.print("\r$ exit ");
-                    System.out.flush();
+
+                // Builtin completion
+                if (lastSpace == -1) {
+
+                    if ("echo".startsWith(prefix)) {
+                        buffer.setLength(0);
+                        buffer.append("echo ");
+
+                        System.out.print("\r$ echo ");
+                        System.out.flush();
+                        continue;
+                    }
+
+                    if ("exit".startsWith(prefix)) {
+                        buffer.setLength(0);
+                        buffer.append("exit ");
+
+                        System.out.print("\r$ exit ");
+                        System.out.flush();
+                        continue;
+                    }
+                }
+
+                // Filename completion
+                File currentDir = new File(".");
+                File[] files = currentDir.listFiles();
+
+                if (files != null) {
+
+                    String match = null;
+                    int count = 0;
+
+                    for (File file : files) {
+
+                        if (file.getName().startsWith(prefix)) {
+                            match = file.getName();
+                            count++;
+                        }
+                    }
+
+                    if (count == 1) {
+
+                        String completed;
+
+                        if (lastSpace == -1) {
+                            completed = match + " ";
+                        } else {
+                            completed =
+                                    line.substring(0, lastSpace + 1)
+                                            + match + " ";
+                        }
+
+                        buffer.setLength(0);
+                        buffer.append(completed);
+
+                        System.out.print("\r$ " + completed);
+                        System.out.flush();
+                    }
                 }
             }
 
@@ -61,6 +120,7 @@ public class Main {
 
                 if (buffer.length() > 0) {
                     buffer.deleteCharAt(buffer.length() - 1);
+
                     System.out.print("\b \b");
                     System.out.flush();
                 }
@@ -68,6 +128,7 @@ public class Main {
 
             else {
                 buffer.append(c);
+
                 System.out.print(c);
                 System.out.flush();
             }
