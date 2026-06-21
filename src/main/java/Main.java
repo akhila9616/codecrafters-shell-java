@@ -255,7 +255,10 @@ public class Main {
             savedStty = new String(p.getInputStream().readAllBytes()).trim();
             p.waitFor();
 
-            new ProcessBuilder("/bin/sh", "-c", "stty raw -echo </dev/tty")
+            // Use -icanon -echo (NOT raw) so output post-processing stays ON.
+            // This means subprocess \n is still translated to \r\n by the terminal,
+            // keeping the prompt correctly aligned at column 0.
+            new ProcessBuilder("/bin/sh", "-c", "stty -icanon -echo </dev/tty")
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start()
                     .waitFor();
@@ -357,7 +360,6 @@ public class Main {
         List<String> matches = new ArrayList<>();
 
         if (isCommandPosition) {
-            // Complete builtin or executable on PATH
             for (String b : new String[]{"echo", "type", "pwd", "cd", "jobs", "exit"}) {
                 if (b.startsWith(partial)) matches.add(b);
             }
@@ -374,7 +376,6 @@ public class Main {
                 }
             }
         } else {
-            // Complete filename
             int lastSlash = partial.lastIndexOf('/');
             String dirPart  = lastSlash >= 0 ? partial.substring(0, lastSlash + 1) : "";
             String filePart = lastSlash >= 0 ? partial.substring(lastSlash + 1)    : partial;
@@ -395,18 +396,15 @@ public class Main {
         }
 
         if (matches.isEmpty()) {
-            return currentLine;                  // no change
-
+            return currentLine;
         } else if (matches.size() == 1) {
-            return prefix + matches.get(0) + " "; // complete + trailing space
-
+            return prefix + matches.get(0) + " ";
         } else {
             Collections.sort(matches);
             String common = longestCommonPrefix(matches);
             if (common.length() > partial.length()) {
-                return prefix + common;           // extend to common prefix
+                return prefix + common;
             }
-            // Already at common prefix → ring bell and show options
             System.out.print("\u0007");
             System.out.print("\r\n" + String.join("  ", matches) + "\r\n");
             System.out.print("$ " + currentLine);
